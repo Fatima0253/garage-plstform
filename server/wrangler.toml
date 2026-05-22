@@ -1,0 +1,16 @@
+name = "garage-platform-api"
+main = "src/index.ts"
+compatibility_date = "2024-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "garage-platform-db"
+database_id = "76e5ed82-d149-4926-b105-25fb4b8699dc"
+migrations_dir = "prisma/migrations"
+
+[vars]
+BETTER_AUTH_URL = "http://localhost:8787"
+WEB_ORIGIN = "http://localhost:5173"
+
+# Set with: wrangler secret put BETTER_AUTH_SECRET

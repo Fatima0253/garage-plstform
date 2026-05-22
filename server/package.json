@@ -1,0 +1,27 @@
+{
+  "name": "garage-platform-server",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:generate": "prisma generate",
+    "db:migrate:dev": "wrangler d1 migrations apply garage-platform-db --local",
+    "db:migrate:prod": "wrangler d1 migrations apply garage-platform-db --remote",
+    "db:studio": "prisma studio",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@prisma/adapter-d1": "^5.22.0",
+    "@prisma/client": "^5.22.0",
+    "better-auth": "^1.0.0",
+    "hono": "^4.6.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20240909.0",
+    "prisma": "^5.22.0",
+    "typescript": "^5.6.0",
+    "wrangler": "^3.78.0"
+  }
+}

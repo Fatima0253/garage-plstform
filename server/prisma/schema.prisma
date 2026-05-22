@@ -1,0 +1,176 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["driverAdapters"]
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ───────── Better Auth tables ─────────
+
+model User {
+  id            String    @id
+  name          String
+  email         String    @unique
+  emailVerified Boolean   @default(false)
+  image         String?
+  role          String    @default("CUSTOMER") // CUSTOMER | GARAGE_OWNER | ADMIN
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  sessions  Session[]
+  accounts  Account[]
+  cars      Car[]
+  bookings  Booking[]
+  garage    Garage?
+}
+
+model Session {
+  id        String   @id
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Account {
+  id                    String    @id
+  userId                String
+  accountId             String
+  providerId            String
+  accessToken           String?
+  refreshToken          String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  idToken               String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+// ───────── Domain tables ─────────
+
+model Garage {
+  id          String   @id @default(cuid())
+  ownerId     String   @unique
+  name        String
+  description String?
+  address     String
+  area        String
+  latitude    Float?
+  longitude   Float?
+  phone       String
+  rating      Float    @default(0)
+  reviewCount Int      @default(0)
+  pickupRadiusKm Int?
+  offersPickup   Boolean @default(false)
+  offersRentals  Boolean @default(false)
+  verified    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  owner    User             @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  services GarageService[]
+  hours    WorkingHour[]
+  bookings Booking[]
+  reviews  Review[]
+}
+
+model Service {
+  id       String          @id @default(cuid())
+  name     String          @unique
+  category String          // MAINTENANCE | ELECTRICAL | BODYWORK | DIAGNOSTICS | TIRES | TOWING | RENTAL
+  garages  GarageService[]
+  bookings Booking[]
+}
+
+model GarageService {
+  id        String  @id @default(cuid())
+  garageId  String
+  serviceId String
+  priceBhd  Float
+  durationMinutes Int
+  active    Boolean @default(true)
+
+  garage  Garage  @relation(fields: [garageId], references: [id], onDelete: Cascade)
+  service Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+
+  @@unique([garageId, serviceId])
+}
+
+model WorkingHour {
+  id        String  @id @default(cuid())
+  garageId  String
+  dayOfWeek Int     // 0 = Sunday … 6 = Saturday
+  openMin   Int     // minutes since 00:00
+  closeMin  Int
+
+  garage Garage @relation(fields: [garageId], references: [id], onDelete: Cascade)
+
+  @@unique([garageId, dayOfWeek])
+}
+
+model Car {
+  id       String @id @default(cuid())
+  ownerId  String
+  make     String
+  model    String
+  year     Int
+  plate    String
+
+  owner    User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  bookings Booking[]
+}
+
+model Booking {
+  id          String        @id @default(cuid())
+  customerId  String
+  garageId    String
+  serviceId   String
+  carId       String
+  scheduledAt DateTime
+  status      String        @default("PENDING") // PENDING | CONFIRMED | PICKUP_SCHEDULED | IN_PROGRESS | COMPLETED | CANCELLED
+  pickupRequested Boolean   @default(false)
+  pickupAddress   String?
+  priceBhd    Float
+  notes       String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  customer User    @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  garage   Garage  @relation(fields: [garageId], references: [id], onDelete: Cascade)
+  service  Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  car      Car     @relation(fields: [carId], references: [id], onDelete: Cascade)
+  review   Review?
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  bookingId String   @unique
+  garageId  String
+  rating    Int      // 1-5
+  comment   String?
+  createdAt DateTime @default(now())
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  garage  Garage  @relation(fields: [garageId], references: [id], onDelete: Cascade)
+}
