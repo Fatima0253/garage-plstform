@@ -2,17 +2,13 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { buildAuth } from "./auth";
 import { getPrisma } from "./db";
-
-type Bindings = {
-  DB: D1Database;
-  BETTER_AUTH_SECRET: string;
-  BETTER_AUTH_URL: string;
-  WEB_ORIGIN: string;
-};
-
-type Variables = {
-  userId: string | null;
-};
+import type { Bindings, Variables } from "./lib/context";
+import { garagesRoute } from "./routes/garages";
+import { servicesRoute } from "./routes/services";
+import { carsRoute } from "./routes/cars";
+import { bookingsRoute } from "./routes/bookings";
+import { reviewsRoute } from "./routes/reviews";
+import { availabilityRoute } from "./routes/availability";
 
 const app = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 
@@ -20,17 +16,19 @@ app.use("*", async (c, next) => {
   return cors({
     origin: c.env.WEB_ORIGIN,
     credentials: true,
-    allowMethods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowHeaders: ["Content-Type", "Authorization"],
   })(c, next);
 });
 
+// Better Auth handles all /api/auth/* itself
 app.on(["GET", "POST"], "/api/auth/*", async (c) => {
   const prisma = getPrisma(c.env.DB);
   const auth = buildAuth(prisma, c.env);
   return auth.handler(c.req.raw);
 });
 
+// Resolve userId for every /api/* request (after auth handler)
 app.use("/api/*", async (c, next) => {
   const prisma = getPrisma(c.env.DB);
   const auth = buildAuth(prisma, c.env);
@@ -45,18 +43,18 @@ app.get("/api/me", async (c) => {
   const userId = c.get("userId");
   if (!userId) return c.json({ user: null }, 401);
   const prisma = getPrisma(c.env.DB);
-  const user = await prisma.user.findUnique({ where: { id: userId } });
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true, name: true, email: true, role: true },
+  });
   return c.json({ user });
 });
 
-app.get("/api/garages", async (c) => {
-  const prisma = getPrisma(c.env.DB);
-  const garages = await prisma.garage.findMany({
-    where: { verified: true },
-    include: { services: { include: { service: true } } },
-    orderBy: { rating: "desc" },
-  });
-  return c.json({ garages });
-});
+app.route("/api/services", servicesRoute);
+app.route("/api/garages", garagesRoute);
+app.route("/api/cars", carsRoute);
+app.route("/api/bookings", bookingsRoute);
+app.route("/api/reviews", reviewsRoute);
+app.route("/api", availabilityRoute); // mounts /api/garages/:id/availability
 
 export default app;
