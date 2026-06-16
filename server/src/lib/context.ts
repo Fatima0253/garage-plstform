@@ -7,6 +7,13 @@ export type Bindings = {
   BETTER_AUTH_SECRET: string;
   BETTER_AUTH_URL: string;
   WEB_ORIGIN: string;
+  // Optional notification config. If missing, booking still works — we just
+  // skip sending email confirmations.
+  // Prefer Brevo (delivers to any address with a single verified sender).
+  // Fall back to Resend if only that is configured.
+  BREVO_API_KEY?: string;
+  RESEND_API_KEY?: string;
+  EMAIL_FROM?: string; // "Display Name <email@example.com>" or just "email@example.com"
 };
 
 export type Variables = {

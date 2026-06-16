@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import type { Bindings, Variables } from "../lib/context";
 import { db } from "../lib/context";
+import { sendBookingConfirmation } from "../lib/notify";
 
 export const bookingsRoute = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 
@@ -12,10 +13,15 @@ bookingsRoute.post("/", async (c) => {
   const body = await c.req.json<{
     garageId: string;
     serviceId: string;
-    carId: string;
+    carId?: string | null;
     scheduledAt: string; // ISO
     pickupRequested?: boolean;
     pickupAddress?: string;
+    pickupType?: "DRIVER" | "FLATBED";
+    pickupLat?: number;
+    pickupLng?: number;
+    pickupPhone?: string;
+    pickupImage?: string; // base64 data URL
     notes?: string;
   }>();
 
@@ -27,23 +33,64 @@ bookingsRoute.post("/", async (c) => {
     return c.json({ error: "service_not_offered" }, 400);
   }
 
-  const car = await prisma.car.findUnique({ where: { id: body.carId } });
-  if (!car || car.ownerId !== userId) return c.json({ error: "invalid_car" }, 400);
+  // Car is optional — but if one is supplied, it must belong to this user.
+  if (body.carId) {
+    const car = await prisma.car.findUnique({ where: { id: body.carId } });
+    if (!car || car.ownerId !== userId) return c.json({ error: "invalid_car" }, 400);
+  }
+
+  const pickup = !!body.pickupRequested;
+
+  // Fetch context for the email confirmation: customer + garage + service.
+  const [customer, garage, service] = await Promise.all([
+    prisma.user.findUnique({ where: { id: userId }, select: { email: true, name: true } }),
+    prisma.garage.findUnique({ where: { id: body.garageId }, select: { name: true } }),
+    prisma.service.findUnique({ where: { id: body.serviceId }, select: { name: true, hasTypes: true } }),
+  ]);
 
   const booking = await prisma.booking.create({
     data: {
       customerId: userId,
       garageId: body.garageId,
       serviceId: body.serviceId,
-      carId: body.carId,
+      carId: body.carId ?? null,
       scheduledAt: new Date(body.scheduledAt),
-      pickupRequested: !!body.pickupRequested,
-      pickupAddress: body.pickupAddress,
+      pickupRequested: pickup,
+      pickupAddress: pickup ? body.pickupAddress ?? null : null,
+      pickupType:    pickup ? body.pickupType ?? null    : null,
+      pickupLat:     pickup ? body.pickupLat ?? null     : null,
+      pickupLng:     pickup ? body.pickupLng ?? null     : null,
+      // Contact phone is now general (not pickup-only) — always saved if provided.
+      pickupPhone:   body.pickupPhone ?? null,
+      pickupImage:   pickup ? body.pickupImage ?? null : null,
       notes: body.notes,
       priceBhd: offering.priceBhd,
       status: "PENDING",
     },
   });
+
+  // Best-effort confirmation email. Never blocks/fails the response.
+  if (customer && garage && service) {
+    c.executionCtx.waitUntil(
+      sendBookingConfirmation(c.env, {
+        customerEmail: customer.email,
+        customerName: customer.name,
+        garageName: garage.name,
+        serviceName: service.name,
+        scheduledAt: booking.scheduledAt,
+        priceBhd: booking.priceBhd,
+        hasTypes: service.hasTypes,
+        pickupRequested: booking.pickupRequested,
+        pickupType: booking.pickupType,
+        pickupAddress: booking.pickupAddress,
+        pickupPhone: booking.pickupPhone,
+        pickupLat: booking.pickupLat,
+        pickupLng: booking.pickupLng,
+        bookingId: booking.id,
+      })
+    );
+  }
+
   return c.json({ booking }, 201);
 });
 
@@ -72,6 +119,23 @@ bookingsRoute.get("/garage", async (c) => {
     orderBy: { scheduledAt: "desc" },
   });
   return c.json({ bookings });
+});
+
+// Customer uploads (or replaces) their payment-proof image for a booking.
+bookingsRoute.patch("/:id/payment-proof", async (c) => {
+  const userId = c.get("userId");
+  if (!userId) return c.json({ error: "unauthorized" }, 401);
+  const body = await c.req.json<{ paymentProof?: string | null }>();
+
+  const prisma = db(c);
+  const booking = await prisma.booking.findUnique({ where: { id: c.req.param("id") } });
+  if (!booking || booking.customerId !== userId) return c.json({ error: "not_found" }, 404);
+
+  const updated = await prisma.booking.update({
+    where: { id: booking.id },
+    data: { paymentProof: body.paymentProof ?? null },
+  });
+  return c.json({ booking: updated });
 });
 
 const NEXT: Record<string, string[]> = {

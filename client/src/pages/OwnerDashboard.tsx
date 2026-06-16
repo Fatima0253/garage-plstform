@@ -153,7 +153,7 @@ function ServicesTab({
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       <Card>
         <Subtitle2>Add a service</Subtitle2>
-        <form onSubmit={add} style={{ display: "grid", gap: 12, gridTemplateColumns: "1fr 1fr 1fr auto", alignItems: "end", marginTop: 8 }}>
+        <form onSubmit={add} style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", alignItems: "end", marginTop: 8 }}>
           <Field label="Service">
             <Dropdown
               value={services.find((s) => s.id === serviceId)?.name ?? ""}
@@ -178,8 +178,8 @@ function ServicesTab({
         <Subtitle2>Current services</Subtitle2>
         <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 8 }}>
           {garage.services.map((gs) => (
-            <div key={gs.id} style={{ display: "flex", alignItems: "center", gap: 12 }}>
-              <Body1 style={{ flex: 1 }}>{gs.service.name}</Body1>
+            <div key={gs.id} style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+              <Body1 style={{ flex: "1 1 140px" }}>{gs.service.name}</Body1>
               <Body1>{gs.priceBhd} BHD</Body1>
               <Body1>{gs.durationMinutes} min</Body1>
               <Button appearance="subtle" onClick={() => remove(gs.serviceId)}>Remove</Button>
@@ -257,17 +257,44 @@ function BookingsTab({ bookings, onChange }: { bookings: Booking[] | null; onCha
     <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       {bookings.map((b) => (
         <Card key={b.id}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <Subtitle2>{b.service?.name} · {b.car?.make} {b.car?.model} ({b.car?.plate})</Subtitle2>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <Subtitle2 style={{ flex: "1 1 200px" }}>{b.service?.name}{b.car ? ` · ${b.car.make} ${b.car.model} (${b.car.plate})` : ""}</Subtitle2>
             <Badge appearance="filled" color={badgeColor(b.status)}>{b.status}</Badge>
           </div>
           <Body1>{new Date(b.scheduledAt).toLocaleString()}</Body1>
           <Body1>Customer: {b.customer?.name} · {b.customer?.email}</Body1>
           {b.pickupRequested && (
-            <Body1>Pickup requested — {b.pickupAddress ?? "no address"}</Body1>
+            <div style={{ marginTop: 4, display: "flex", gap: 12, flexWrap: "wrap", alignItems: "flex-start" }}>
+              {b.pickupImage && (
+                <a href={b.pickupImage} target="_blank" rel="noreferrer">
+                  <img
+                    src={b.pickupImage}
+                    alt="Pickup spot"
+                    style={{ width: 120, height: 90, objectFit: "cover", borderRadius: 6, border: "1px solid #e5e5ea" }}
+                  />
+                </a>
+              )}
+              <div>
+                <Body1>
+                  Pickup: {b.pickupType === "FLATBED" ? "🚛 Flatbed" : b.pickupType === "DRIVER" ? "🚗 Driver" : "—"} — {b.pickupAddress ?? "no address"}
+                </Body1>
+                {b.pickupPhone && <Body1>Contact: {b.pickupPhone}</Body1>}
+                {b.pickupLat !== null && b.pickupLng !== null && (
+                  <Body1>
+                    <a
+                      href={`https://www.google.com/maps?q=${b.pickupLat},${b.pickupLng}`}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      📍 Open in maps ({b.pickupLat.toFixed(5)}, {b.pickupLng.toFixed(5)})
+                    </a>
+                  </Body1>
+                )}
+              </div>
+            </div>
           )}
           {b.notes && <Body1>Note: {b.notes}</Body1>}
-          <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+          <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
             {NEXT_OWNER[b.status].map((next) => (
               <Button
                 key={next}

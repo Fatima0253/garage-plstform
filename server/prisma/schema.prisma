@@ -79,6 +79,7 @@ model Garage {
   latitude    Float?
   longitude   Float?
   phone       String
+  imageUrl    String?
   rating      Float    @default(0)
   reviewCount Int      @default(0)
   pickupRadiusKm Int?
@@ -93,12 +94,27 @@ model Garage {
   hours    WorkingHour[]
   bookings Booking[]
   reviews  Review[]
+  rentals  RentalCar[]
+}
+
+model RentalCar {
+  id           String  @id @default(cuid())
+  garageId     String
+  make         String
+  model        String
+  year         Int
+  dailyRateBhd Float
+  imageUrl     String?
+  available    Boolean @default(true)
+
+  garage Garage @relation(fields: [garageId], references: [id], onDelete: Cascade)
 }
 
 model Service {
   id       String          @id @default(cuid())
   name     String          @unique
   category String          // MAINTENANCE | ELECTRICAL | BODYWORK | DIAGNOSTICS | TIRES | TOWING | RENTAL
+  hasTypes Boolean         @default(false) // price varies by type (oil grade, brake brand, tire size, etc.)
   garages  GarageService[]
   bookings Booking[]
 }
@@ -146,11 +162,17 @@ model Booking {
   customerId  String
   garageId    String
   serviceId   String
-  carId       String
+  carId       String?
   scheduledAt DateTime
   status      String        @default("PENDING") // PENDING | CONFIRMED | PICKUP_SCHEDULED | IN_PROGRESS | COMPLETED | CANCELLED
   pickupRequested Boolean   @default(false)
   pickupAddress   String?
+  pickupType      String?   // DRIVER | FLATBED — how the car is picked up
+  pickupLat       Float?    // GPS share, decimal degrees
+  pickupLng       Float?
+  pickupPhone     String?   // contact phone for the driver
+  pickupImage     String?   // base64 data URL of a photo of the pickup spot
+  paymentProof    String?   // base64 data URL of the customer's transfer receipt
   priceBhd    Float
   notes       String?
   createdAt   DateTime      @default(now())
@@ -159,7 +181,7 @@ model Booking {
   customer User    @relation(fields: [customerId], references: [id], onDelete: Cascade)
   garage   Garage  @relation(fields: [garageId], references: [id], onDelete: Cascade)
   service  Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
-  car      Car     @relation(fields: [carId], references: [id], onDelete: Cascade)
+  car      Car?    @relation(fields: [carId], references: [id], onDelete: SetNull)
   review   Review?
 }
 

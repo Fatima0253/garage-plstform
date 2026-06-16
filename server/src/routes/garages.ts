@@ -23,6 +23,7 @@ garagesRoute.get("/me", async (c) => {
     include: {
       services: { include: { service: true } },
       hours: { orderBy: { dayOfWeek: "asc" } },
+      rentals: { orderBy: [{ year: "desc" }, { make: "asc" }] },
     },
   });
   return c.json({ garage });
@@ -36,6 +37,7 @@ garagesRoute.get("/:id", async (c) => {
       services: { include: { service: true }, where: { active: true } },
       hours: { orderBy: { dayOfWeek: "asc" } },
       reviews: { orderBy: { createdAt: "desc" }, take: 20 },
+      rentals: { where: { available: true }, orderBy: [{ year: "desc" }, { make: "asc" }] },
     },
   });
   if (!garage) return c.json({ error: "not_found" }, 404);
@@ -62,9 +64,10 @@ garagesRoute.post("/", async (c) => {
   const existing = await prisma.garage.findUnique({ where: { ownerId: userId } });
   if (existing) return c.json({ error: "garage_already_exists", garage: existing }, 409);
 
-  const garage = await prisma.$transaction(async (tx) => {
-    await tx.user.update({ where: { id: userId }, data: { role: "GARAGE_OWNER" } });
-    return tx.garage.create({
+  // D1 only supports batched transactions, not interactive ones.
+  const [, garage] = await prisma.$transaction([
+    prisma.user.update({ where: { id: userId }, data: { role: "GARAGE_OWNER" } }),
+    prisma.garage.create({
       data: {
         ownerId: userId,
         name: body.name,
@@ -77,8 +80,8 @@ garagesRoute.post("/", async (c) => {
         pickupRadiusKm: body.pickupRadiusKm,
         verified: true, // auto-verify in dev; flip to false + admin flow in prod
       },
-    });
-  });
+    }),
+  ]);
 
   return c.json({ garage }, 201);
 });

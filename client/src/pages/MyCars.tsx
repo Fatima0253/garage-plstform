@@ -47,7 +47,7 @@ export function MyCars() {
       <Title2>My cars</Title2>
       <Card>
         <Subtitle2>Add a car</Subtitle2>
-        <form onSubmit={add} style={{ display: "grid", gap: 12, gridTemplateColumns: "1fr 1fr 100px 1fr auto", alignItems: "end", marginTop: 8 }}>
+        <form onSubmit={add} style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", alignItems: "end", marginTop: 8 }}>
           <Field label="Make"><Input value={make} onChange={(_, d) => setMake(d.value)} required /></Field>
           <Field label="Model"><Input value={model} onChange={(_, d) => setModel(d.value)} required /></Field>
           <Field label="Year"><Input type="number" value={year} onChange={(_, d) => setYear(d.value)} required /></Field>

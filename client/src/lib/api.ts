@@ -32,7 +32,12 @@ export type Role = "CUSTOMER" | "GARAGE_OWNER" | "ADMIN";
 
 export type Me = { id: string; name: string; email: string; role: Role };
 
-export type Service = { id: string; name: string; category: string };
+export type Service = {
+  id: string;
+  name: string;
+  category: string;
+  hasTypes: boolean;
+};
 
 export type Garage = {
   id: string;
@@ -42,12 +47,30 @@ export type Garage = {
   address: string;
   area: string;
   phone: string;
+  imageUrl: string | null;
+  latitude: number | null;
+  longitude: number | null;
   rating: number;
   reviewCount: number;
   pickupRadiusKm: number | null;
   offersPickup: boolean;
   offersRentals: boolean;
   verified: boolean;
+};
+
+export type RentalCar = {
+  id: string;
+  garageId: string;
+  make: string;
+  model: string;
+  year: number;
+  dailyRateBhd: number;
+  imageUrl: string | null;
+  available: boolean;
+};
+
+export type RentalCarWithGarage = RentalCar & {
+  garage: Pick<Garage, "id" | "name" | "area" | "phone" | "rating" | "reviewCount" | "imageUrl">;
 };
 
 export type GarageService = {
@@ -81,6 +104,7 @@ export type GarageDetail = Garage & {
   services: GarageService[];
   hours: WorkingHour[];
   reviews: Review[];
+  rentals: RentalCar[];
 };
 
 export type Car = {
@@ -100,21 +124,29 @@ export type BookingStatus =
   | "COMPLETED"
   | "CANCELLED";
 
+export type PickupType = "DRIVER" | "FLATBED";
+
 export type Booking = {
   id: string;
   customerId: string;
   garageId: string;
   serviceId: string;
-  carId: string;
+  carId: string | null;
   scheduledAt: string;
   status: BookingStatus;
   pickupRequested: boolean;
   pickupAddress: string | null;
+  pickupType: PickupType | null;
+  pickupLat: number | null;
+  pickupLng: number | null;
+  pickupPhone: string | null;
+  pickupImage: string | null;
+  paymentProof: string | null;
   priceBhd: number;
   notes: string | null;
   garage?: Garage;
   service?: Service;
-  car?: Car;
+  car?: Car | null;
   customer?: { name: string; email: string };
   review?: Review | null;
 };
@@ -171,10 +203,15 @@ export const api = {
     create: (body: {
       garageId: string;
       serviceId: string;
-      carId: string;
+      carId?: string | null;
       scheduledAt: string;
       pickupRequested?: boolean;
       pickupAddress?: string;
+      pickupType?: PickupType;
+      pickupLat?: number;
+      pickupLng?: number;
+      pickupPhone?: string;
+      pickupImage?: string;
       notes?: string;
     }) => request<{ booking: Booking }>("/api/bookings", { method: "POST", body: JSON.stringify(body) }),
     mine: () => request<{ bookings: Booking[] }>("/api/bookings/me"),
@@ -184,10 +221,34 @@ export const api = {
         method: "PATCH",
         body: JSON.stringify({ status }),
       }),
+    submitPaymentProof: (id: string, paymentProof: string) =>
+      request<{ booking: Booking }>(`/api/bookings/${id}/payment-proof`, {
+        method: "PATCH",
+        body: JSON.stringify({ paymentProof }),
+      }),
   },
 
   reviews: {
     create: (body: { bookingId: string; rating: number; comment?: string }) =>
       request<{ review: Review }>("/api/reviews", { method: "POST", body: JSON.stringify(body) }),
+  },
+
+  admin: {
+    bookings: () => request<{ bookings: Booking[] }>("/api/admin/bookings"),
+    stats: () =>
+      request<{
+        counts: { bookings: number; users: number; garages: number; rentals: number; services: number };
+        byStatus: { status: BookingStatus; count: number }[];
+      }>("/api/admin/stats"),
+  },
+
+  rentals: {
+    list: () => request<{ rentals: RentalCarWithGarage[] }>("/api/rentals"),
+    forGarage: (garageId: string) =>
+      request<{ rentals: RentalCar[] }>(`/api/rentals/garage/${garageId}`),
+    create: (body: { make: string; model: string; year: number; dailyRateBhd: number; imageUrl?: string }) =>
+      request<{ rental: RentalCar }>("/api/rentals", { method: "POST", body: JSON.stringify(body) }),
+    remove: (id: string) =>
+      request<{ ok: true }>(`/api/rentals/${id}`, { method: "DELETE" }),
   },
 };

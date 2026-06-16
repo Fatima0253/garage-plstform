@@ -9,12 +9,22 @@ import { carsRoute } from "./routes/cars";
 import { bookingsRoute } from "./routes/bookings";
 import { reviewsRoute } from "./routes/reviews";
 import { availabilityRoute } from "./routes/availability";
+import { rentalsRoute } from "./routes/rentals";
+import { adminRoute } from "./routes/admin";
 
 const app = new Hono<{ Bindings: Bindings; Variables: Variables }>();
 
 app.use("*", async (c, next) => {
+  const allowed = c.env.WEB_ORIGIN.split(",").map((s) => s.trim());
   return cors({
-    origin: c.env.WEB_ORIGIN,
+    origin: (origin) => {
+      if (allowed.includes(origin)) return origin;
+      // Allow Cloudflare quick-tunnel dev URLs.
+      if (/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(origin)) return origin;
+      // Allow Pages preview deployments (e.g. https://abc123.garage-platform.pages.dev).
+      if (/^https:\/\/[a-z0-9-]+\.garage-platform\.pages\.dev$/.test(origin)) return origin;
+      return null;
+    },
     credentials: true,
     allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowHeaders: ["Content-Type", "Authorization"],
@@ -55,6 +65,8 @@ app.route("/api/garages", garagesRoute);
 app.route("/api/cars", carsRoute);
 app.route("/api/bookings", bookingsRoute);
 app.route("/api/reviews", reviewsRoute);
+app.route("/api/rentals", rentalsRoute);
+app.route("/api/admin", adminRoute);
 app.route("/api", availabilityRoute); // mounts /api/garages/:id/availability
 
 export default app;

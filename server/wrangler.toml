@@ -6,11 +6,11 @@ compatibility_flags = ["nodejs_compat"]
 [[d1_databases]]
 binding = "DB"
 database_name = "garage-platform-db"
-database_id = "76e5ed82-d149-4926-b105-25fb4b8699dc"
+database_id = "3232a73c-19ae-4ad2-9036-ea520a5244bd"
 migrations_dir = "prisma/migrations"
 
 [vars]
-BETTER_AUTH_URL = "http://localhost:8787"
-WEB_ORIGIN = "http://localhost:5173"
+BETTER_AUTH_URL = "https://garage-platform-api.ali-hassan-salman-2000.workers.dev"
+WEB_ORIGIN = "http://localhost:5173,http://192.168.31.204:5173,https://garage-platform.pages.dev"
 
 # Set with: wrangler secret put BETTER_AUTH_SECRET

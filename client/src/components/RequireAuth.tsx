@@ -3,7 +3,13 @@ import { Navigate, useLocation } from "react-router-dom";
 import { Spinner } from "@fluentui/react-components";
 import { useSession } from "../auth";
 
-export function RequireAuth({ children, role }: { children: ReactNode; role?: "GARAGE_OWNER" }) {
+export function RequireAuth({
+  children,
+  role,
+}: {
+  children: ReactNode;
+  role?: "GARAGE_OWNER" | "ADMIN";
+}) {
   const { data, isPending } = useSession();
   const location = useLocation();
   if (isPending) return <Spinner label="Loading…" />;
